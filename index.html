@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>拾记</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', Roboto, sans-serif;
+            background-color: #F0EBE0;
+            max-width: 430px;
+            margin: 0 auto;
+            min-height: 100vh;
+        }
+        .page { display: none; flex-direction: column; min-height: 100vh; padding-bottom: 70px; }
+        .page.active { display: flex; }
+
+        /* Header card */
+        .asset-header {
+            background: linear-gradient(135deg, #5BC8F5 0%, #4ABDE8 40%, #3AAFDA 100%);
+            color: white;
+            border-radius: 20px;
+            margin: 12px 12px 0;
+            padding: 18px 18px 22px;
+        }
+        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+        .header-title { font-size: 20px; font-weight: 700; }
+        .header-actions { display: flex; gap: 8px; align-items: center; }
+        .header-btn {
+            background: rgba(255,255,255,0.25); border: none; color: white;
+            border-radius: 50%; width: 36px; height: 36px; font-size: 16px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .header-add-btn {
+            background: rgba(255,255,255,0.25); border: none; color: white;
+            border-radius: 18px; padding: 0 14px; height: 36px;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+        }
+        .header-stats { display: flex; }
+        .stat-block { flex: 1; }
+        .stat-block + .stat-block { border-left: 1px solid rgba(255,255,255,0.3); padding-left: 16px; }
+        .stat-label { font-size: 12px; opacity: 0.85; margin-bottom: 4px; }
+        .stat-value { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+
+        /* Filter bar */
+        .filter-bar { display: flex; gap: 8px; padding: 12px 12px 8px; }
+        .filter-select {
+            background: white; border: none; border-radius: 20px;
+            padding: 6px 22px 6px 12px; font-size: 13px; color: #333;
+            cursor: pointer; outline: none;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+            appearance: none; -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23999'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+        }
+
+        /* Item list */
+        .item-list { padding: 4px 12px; flex: 1; }
+        .item-card {
+            background: #4CAF82;
+            border-radius: 16px;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            display: flex; align-items: center; gap: 12px;
+            cursor: pointer;
+            transition: transform 0.15s;
+            box-shadow: 0 2px 8px rgba(76,175,130,0.25);
+        }
+        .item-card:active { transform: scale(0.98); }
+        .item-icon {
+            width: 48px; height: 48px; border-radius: 12px;
+            background: white; display: flex; align-items: center;
+            justify-content: center; font-size: 24px; flex-shrink: 0;
+        }
+        .item-info { flex: 1; min-width: 0; }
+        .item-name { font-size: 16px; font-weight: 700; color: white; margin-bottom: 4px; }
+        .item-meta { font-size: 12px; color: rgba(255,255,255,0.85); }
+        .item-days { text-align: right; flex-shrink: 0; }
+        .item-days-num { font-size: 28px; font-weight: 800; color: white; line-height: 1; }
+        .item-days-label { font-size: 13px; color: rgba(255,255,255,0.85); text-align: right; }
+
+        /* Empty state */
+        .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+        .empty-icon { font-size: 60px; margin-bottom: 12px; }
+        .empty-text { font-size: 15px; }
+
+        /* Bottom nav */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+            width: 100%; max-width: 430px;
+            background: white; border-top: 1px solid #eee;
+            display: flex; height: 60px;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+            z-index: 100;
+        }
+        .nav-item {
+            flex: 1; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 2px; cursor: pointer; border: none; background: none;
+            color: #999; font-size: 11px;
+        }
+        .nav-item.active { color: #4CAF82; }
+        .nav-icon { font-size: 22px; line-height: 1; }
+
+        /* Modal bottom sheet */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.45);
+            align-items: flex-end; justify-content: center;
+            z-index: 200;
+        }
+        .modal.active { display: flex; }
+        .modal-sheet {
+            background: white; border-radius: 20px 20px 0 0;
+            width: 100%; max-width: 430px;
+            padding: 20px 20px 40px;
+            max-height: 90vh; overflow-y: auto;
+        }
+        .modal-handle {
+            width: 36px; height: 4px; background: #E0E0E0;
+            border-radius: 2px; margin: 0 auto 16px;
+        }
+        .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 18px; }
+        .form-group { margin-bottom: 14px; }
+        .form-label { font-size: 13px; color: #666; margin-bottom: 6px; display: block; }
+        .form-input {
+            width: 100%; border: 1.5px solid #E8E8E8; border-radius: 10px;
+            padding: 10px 12px; font-size: 15px; outline: none;
+            transition: border-color 0.2s; background: white;
+        }
+        .form-input:focus { border-color: #4ABDE8; }
+        .form-row { display: flex; gap: 10px; }
+        .form-row .form-group { flex: 1; }
+        .btn-row { display: flex; gap: 10px; margin-top: 20px; }
+        .btn { flex: 1; padding: 12px; border-radius: 12px; font-size: 15px; font-weight: 600; border: none; cursor: pointer; }
+        .btn-cancel { background: #F5F5F5; color: #666; }
+        .btn-primary { background: linear-gradient(135deg, #5BC8F5, #4CAF82); color: white; }
+        .btn-danger { background: #FF5252; color: white; flex: none; padding: 12px 20px; }
+
+        /* Detail sheet */
+        .detail-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+        .detail-icon { width: 60px; height: 60px; border-radius: 16px; background: #F0F0F0; display: flex; align-items: center; justify-content: center; font-size: 32px; }
+        .detail-name { font-size: 20px; font-weight: 700; }
+        .detail-cat { font-size: 13px; color: #999; margin-top: 2px; }
+        .detail-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .detail-stat { background: #F8F8F8; border-radius: 12px; padding: 12px; }
+        .detail-stat-label { font-size: 12px; color: #999; margin-bottom: 4px; }
+        .detail-stat-value { font-size: 18px; font-weight: 700; color: #333; }
+
+        /* Stats page */
+        .page-header { padding: 20px 16px 10px; font-size: 20px; font-weight: 700; color: #333; }
+        .stats-card { background: white; border-radius: 16px; margin: 0 12px 12px; padding: 16px; }
+        .stats-card-title { font-size: 14px; color: #999; margin-bottom: 10px; font-weight: 600; }
+        .stats-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #F5F5F5; }
+        .stats-row:last-child { border-bottom: none; }
+        .stats-row-label { font-size: 14px; color: #555; }
+        .stats-row-value { font-size: 14px; font-weight: 600; color: #333; }
+        .stats-big { font-size: 32px; font-weight: 800; color: #4CAF82; margin: 4px 0 2px; }
+
+        /* Wishlist page */
+        .wish-card {
+            background: white; border-radius: 16px; margin: 0 12px 10px;
+            padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+        }
+        .wish-icon { font-size: 28px; }
+        .wish-info { flex: 1; }
+        .wish-name { font-size: 15px; font-weight: 600; color: #333; }
+        .wish-price { font-size: 13px; color: #999; margin-top: 2px; }
+        .wish-del { background: none; border: none; font-size: 18px; cursor: pointer; color: #CCC; padding: 4px; }
+
+        /* My page */
+        .my-profile { text-align: center; padding: 24px 16px 16px; }
+        .my-avatar {
+            width: 72px; height: 72px; border-radius: 36px;
+            background: linear-gradient(135deg, #5BC8F5, #4CAF82);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 32px; margin: 0 auto 10px;
+        }
+        .my-name { font-size: 18px; font-weight: 700; color: #333; margin-bottom: 4px; }
+        .my-sub { font-size: 13px; color: #999; }
+        .my-section { background: white; border-radius: 16px; margin: 0 12px 12px; overflow: hidden; }
+        .my-item {
+            display: flex; align-items: center; padding: 14px 16px;
+            border-bottom: 1px solid #F5F5F5; cursor: pointer; gap: 12px;
+        }
+        .my-item:last-child { border-bottom: none; }
+        .my-item-icon { font-size: 20px; width: 28px; text-align: center; }
+        .my-item-label { flex: 1; font-size: 15px; color: #333; }
+        .my-item-arrow { color: #CCC; font-size: 14px; }
+
+        /* Search overlay */
+        .search-overlay {
+            display: none; position: fixed; top: 0; left: 50%;
+            transform: translateX(-50%);
+            width: 100%; max-width: 430px; height: 100%;
+            background: #F0EBE0; z-index: 150;
+        }
+        .search-overlay.active { display: block; }
+        .search-bar {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 16px; background: white;
+            border-bottom: 1px solid #eee;
+        }
+        .search-icon { font-size: 18px; color: #999; }
+        .search-input { flex: 1; border: none; outline: none; font-size: 16px; background: none; }
+        .search-cancel { color: #4ABDE8; font-size: 15px; cursor: pointer; white-space: nowrap; }
+        .search-results { padding: 8px 12px; }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.75); color: white; padding: 10px 20px;
+            border-radius: 20px; font-size: 14px; z-index: 999;
+            opacity: 0; transition: opacity 0.3s; pointer-events: none;
+            white-space: nowrap;
+        }
+        .toast.show { opacity: 1; }
+
+        /* Warranty badge */
+        .badge {
+            display: inline-block; font-size: 11px; padding: 2px 7px;
+            border-radius: 10px; margin-left: 4px;
+        }
+        .badge-green { background: rgba(255,255,255,0.3); color: white; }
+        .badge-red { background: rgba(255,100,100,0.35); color: white; }
+
+        /* Hidden file input */
+        #importInput { display: none; }
+
+        /* 主题样式 */
+        body.beige-theme { background-color: #F0EBE0; }
+        body.beige-theme .search-overlay { background: #F0EBE0; }
+        body.beige-theme .item-card { background: #4CAF82; box-shadow: 0 2px 8px rgba(76,175,130,0.25); }
+
+        body.minimal-theme { background-color: #EBEBEB; }
+        body.minimal-theme .search-overlay { background: #EBEBEB; }
+
+        /* 极简主题 - 顶部导航栏 */
+        body.minimal-theme .top-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 20px 8px;
+        }
+        body.minimal-theme .top-bar-title {
+            font-size: 32px; font-weight: 800; color: #1A1A1A; letter-spacing: -1px;
+        }
+        body.minimal-theme .top-bar-actions {
+            display: flex; align-items: center; gap: 8px;
+        }
+        body.minimal-theme .top-bar-btn {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: #D8D8D8; border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; color: #555;
+        }
+        body.minimal-theme .top-bar-add-btn {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: #1A1A1A; border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; color: white; line-height: 1;
+        }
+
+        /* 极简主题 - 资产卡片 */
+        body.minimal-theme .asset-header {
+            background: white;
+            color: #1A1A1A;
+            border-radius: 20px;
+            margin: 0 12px 0;
+            padding: 18px 20px 20px;
+            box-shadow: none;
+        }
+        body.minimal-theme .asset-header .header-top { display: none; }
+        body.minimal-theme .asset-header .header-title { display: none; }
+        body.minimal-theme .stat-label { color: #999; font-size: 12px; }
+        body.minimal-theme .stat-value { color: #1A1A1A; font-size: 28px; font-weight: 800; }
+        body.minimal-theme .stat-block + .stat-block { border-left: 1px solid #EBEBEB; }
+        body.minimal-theme .minimal-asset-top {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px;
+        }
+        body.minimal-theme .minimal-asset-label { font-size: 14px; color: #888; font-weight: 500; }
+        body.minimal-theme .minimal-asset-badge {
+            font-size: 12px; color: #888;
+        }
+        body.minimal-theme .minimal-asset-badge span { color: #1A1A1A; font-weight: 600; }
+        body.minimal-theme .minimal-daily {
+            text-align: right; font-size: 12px; color: #999; margin-top: 4px;
+        }
+
+        /* 极简主题 - 筛选栏 */
+        body.minimal-theme .filter-bar { padding: 12px 12px 8px; gap: 6px; }
+        body.minimal-theme .filter-select {
+            background: white; border-radius: 20px;
+            box-shadow: none; border: none;
+            font-size: 13px; color: #333;
+        }
+        body.minimal-theme .filter-right {
+            margin-left: auto; display: flex; align-items: center;
+            gap: 4px; font-size: 13px; color: #555; cursor: pointer;
+            background: white; border-radius: 20px; padding: 6px 12px;
+        }
+
+        /* 极简主题 - 物品卡片 */
+        body.minimal-theme .item-card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: none;
+            border: none;
+        }
+        body.minimal-theme .item-icon {
+            background: #F0F0F0;
+            border-radius: 12px;
+        }
+        body.minimal-theme .item-name { color: #1A1A1A; font-size: 16px; font-weight: 600; }
+        body.minimal-theme .item-meta { color: #999; font-size: 12px; }
+        body.minimal-theme .item-days-num { color: #1A1A1A; font-size: 24px; font-weight: 700; }
+        body.minimal-theme .item-days-label { color: #999; font-size: 12px; }
+        body.minimal-theme .item-more-btn {
+            color: #CCC; font-size: 18px; padding: 0 2px; cursor: pointer;
+            display: block;
+        }
+        body.minimal-theme .badge-green { background: #F0F0F0; color: #555; }
+        body.minimal-theme .badge-red { background: #FFF0F0; color: #E05555; }
+
+        /* 极简主题 - 底部导航 */
+        body.minimal-theme .bottom-nav {
+            background: white; border-top: none;
+            box-shadow: 0 -1px 0 rgba(0,0,0,0.06);
+        }
+        body.minimal-theme .nav-item { color: #BBBBBB; }
+        body.minimal-theme .nav-item.active { color: #1A1A1A; }
+
+        /* 默认隐藏极简专用元素 */
+        .top-bar { display: none; }
+        .minimal-asset-top { display: none; }
+        .item-more-btn { display: none; }
+        #nav-center-add { display: none; }
+
+        /* 主题选择样式 */
+        .theme-option {
+            display: flex; align-items: center; gap: 14px;
+            padding: 14px 12px; border-radius: 12px;
+            cursor: pointer; margin-bottom: 8px;
+            transition: background-color 0.2s;
+        }
+        .theme-option:hover { background: #F8F8F8; }
+        .theme-preview {
+            width: 48px; height: 48px; border-radius: 12px;
+            border: 2px solid #E8E8E8;
+        }
+        .beige-preview { background: linear-gradient(135deg, #F0EBE0 50%, #4CAF82 50%); }
+        .minimal-preview { background: linear-gradient(135deg, #EBEBEB 50%, #FFFFFF 50%); }
+        .theme-info { flex: 1; }
+        .theme-name { font-size: 15px; font-weight: 600; color: #333; }
+        .theme-desc { font-size: 12px; color: #999; margin-top: 2px; }
+        .theme-check {
+            width: 20px; height: 20px; border-radius: 50%;
+            border: 2px solid #DDD; background: white;
+        }
+        .theme-check.active {
+            background: #4CAF82; border-color: #4CAF82;
+        }
+        .theme-check.active::after {
+            content: '✓'; color: white; font-size: 12px;
+            display: flex; align-items: center; justify-content: center;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ===== 首页 ===== -->
+<div id="page-home" class="page active">
+    <!-- 极简主题专用顶部栏 -->
+    <div class="top-bar" id="minimalTopBar" style="display:none;">
+        <div class="top-bar-title">归物本</div>
+        <div class="top-bar-actions">
+            <button class="top-bar-btn" onclick="openSearch()">🔍</button>
+            <button class="top-bar-btn" onclick="openSearch()">☰</button>
+            <button class="top-bar-add-btn" onclick="openAddModal()">+</button>
+        </div>
+    </div>
+
+    <div class="asset-header">
+        <!-- 默认主题顶部 -->
+        <div class="header-top">
+            <div class="header-title">我的资产 <span id="itemCount">0</span>/<span id="itemTotal">0</span></div>
+            <div class="header-actions">
+                <button class="header-btn" onclick="openSearch()" title="搜索">🔍</button>
+                <button class="header-add-btn" onclick="openAddModal()">添加</button>
+            </div>
+        </div>
+        <!-- 极简主题资产卡片内容 -->
+        <div class="minimal-asset-top">
+            <span class="minimal-asset-label">我的资产</span>
+            <span class="minimal-asset-badge"><span id="itemCountM">0</span> 在役 / <span id="itemTotalM">0</span> 退役</span>
+        </div>
+        <div class="header-stats">
+            <div class="stat-block">
+                <div class="stat-label">总资产</div>
+                <div class="stat-value">¥<span id="totalAssets">0</span></div>
+            </div>
+            <div class="stat-block">
+                <div class="stat-label">日均消费</div>
+                <div class="stat-value" style="font-size:16px;padding-top:4px;">¥<span id="dailyCost">0</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="filter-bar">
+        <select class="filter-select" id="filterWarranty" onchange="applyFilters()">
+            <option value="">全部</option>
+            <option value="在保中">在保中</option>
+            <option value="已过保">已过保</option>
+            <option value="none">无保修</option>
+        </select>
+        <select class="filter-select" id="filterCategory" onchange="applyFilters()">
+            <option value="">全部分类</option>
+            <option value="数码">数码</option>
+            <option value="交通">交通</option>
+            <option value="家居">家居</option>
+            <option value="服饰">服饰</option>
+            <option value="运动">运动</option>
+            <option value="其他">其他</option>
+        </select>
+        <select class="filter-select" id="sortBy" onchange="applyFilters()">
+            <option value="days_desc">排序: 天数↓</option>
+            <option value="days_asc">排序: 天数↑</option>
+            <option value="price_desc">排序: 价格↓</option>
+            <option value="price_asc">排序: 价格↑</option>
+            <option value="daily_desc">排序: 日均↓</option>
+        </select>
+    </div>
+
+    <div class="item-list" id="itemList"></div>
+</div>
+
+<!-- ===== 统计页 ===== -->
+<div id="page-stats" class="page">
+    <div class="page-header">统计</div>
+    <div class="stats-card">
+        <div class="stats-card-title">资产概览</div>
+        <div id="statsContent"></div>
+    </div>
+    <div class="stats-card">
+        <div class="stats-card-title">分类统计</div>
+        <div id="statsCategoryContent"></div>
+    </div>
+</div>
+
+<!-- ===== 心愿单页 ===== -->
+<div id="page-wish" class="page">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 16px 10px;">
+        <div class="page-header" style="padding:0;">心愿单</div>
+        <button onclick="openWishModal()" style="background:linear-gradient(135deg,#5BC8F5,#4CAF82);color:white;border:none;border-radius:20px;padding:6px 16px;font-size:14px;font-weight:600;cursor:pointer;">+ 添加</button>
+    </div>
+    <div id="wishList"></div>
+</div>
+
+<!-- ===== 我的页 ===== -->
+<div id="page-my" class="page">
+    <div class="my-profile">
+        <div class="my-avatar">🏠</div>
+        <div class="my-name">归物本</div>
+        <div class="my-sub">记录每件物品的价值</div>
+    </div>
+    <div class="my-section">
+        <div class="my-item" onclick="exportData()">
+            <span class="my-item-icon">📤</span>
+            <span class="my-item-label">导出备份</span>
+            <span class="my-item-arrow">›</span>
+        </div>
+        <div class="my-item" onclick="document.getElementById('importInput').click()">
+            <span class="my-item-icon">📥</span>
+            <span class="my-item-label">导入备份</span>
+            <span class="my-item-arrow">›</span>
+        </div>
+        <div class="my-item" onclick="openThemeModal()">
+            <span class="my-item-icon">🎨</span>
+            <span class="my-item-label">主题设置</span>
+            <span class="my-item-arrow">›</span>
+        </div>
+    </div>
+    <div class="my-section">
+        <div class="my-item" onclick="clearAllData()">
+            <span class="my-item-icon">🗑️</span>
+            <span class="my-item-label" style="color:#FF5252;">清空所有数据</span>
+            <span class="my-item-arrow">›</span>
+        </div>
+    </div>
+    <div style="text-align:center;color:#CCC;font-size:12px;padding:20px;">归物本 v2.0 · 本地存储，数据安全</div>
+</div>
+<input type="file" id="importInput" accept=".json" onchange="importData(event)">
+
+<!-- ===== 底部导航 ===== -->
+<nav class="bottom-nav">
+    <button class="nav-item active" id="nav-home" onclick="switchPage('home')">
+        <span class="nav-icon">🏠</span>
+        <span>首页</span>
+    </button>
+    <button class="nav-item" id="nav-stats" onclick="switchPage('stats')">
+        <span class="nav-icon">📊</span>
+        <span>统计</span>
+    </button>
+    <button class="nav-item" id="nav-wish" onclick="switchPage('wish')">
+        <span class="nav-icon">❤️</span>
+        <span>心愿单</span>
+    </button>
+    <button class="nav-item" id="nav-my" onclick="switchPage('my')">
+        <span class="nav-icon">👤</span>
+        <span>我的</span>
+    </button>
+</nav>
+
+<!-- ===== 添加/编辑物品弹窗 ===== -->
+<div id="modal" class="modal" onclick="handleModalBg(event)">
+    <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-title" id="modalTitle">添加物品</div>
+        <form id="itemForm">
+            <div class="form-group">
+                <label class="form-label">物品名称</label>
+                <input type="text" id="itemName" required class="form-input" placeholder="如：MacBook Pro">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">购买价格（元）</label>
+                    <input type="number" step="0.01" id="itemPrice" required class="form-input" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">分类</label>
+                    <select id="itemCategory" class="form-input">
+                        <option value="数码">数码</option>
+                        <option value="交通">交通</option>
+                        <option value="家居">家居</option>
+                        <option value="服饰">服饰</option>
+                        <option value="运动">运动</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">购买日期</label>
+                    <input type="date" id="buyDate" required class="form-input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">保修状态</label>
+                    <select id="warrantyStatus" class="form-input">
+                        <option value="none">无</option>
+                        <option value="在保中">在保中</option>
+                        <option value="已过保">已过保</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">备注（可选）</label>
+                <input type="text" id="itemNote" class="form-input" placeholder="型号、颜色等">
+            </div>
+            <div class="btn-row">
+                <button type="button" class="btn btn-cancel" onclick="closeModal()">取消</button>
+                <button type="submit" class="btn btn-primary">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===== 物品详情弹窗 ===== -->
+<div id="detailModal" class="modal" onclick="handleDetailBg(event)">
+    <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="detail-header">
+            <div class="detail-icon" id="detailIcon">📦</div>
+            <div>
+                <div class="detail-name" id="detailName"></div>
+                <div class="detail-cat" id="detailCat"></div>
+            </div>
+        </div>
+        <div class="detail-stats" id="detailStats"></div>
+        <div id="detailNote" style="font-size:13px;color:#999;margin-bottom:16px;"></div>
+        <div class="btn-row">
+            <button class="btn btn-danger" id="detailDeleteBtn">删除</button>
+            <button class="btn btn-cancel" onclick="closeDetailModal()">关闭</button>
+            <button class="btn btn-primary" id="detailEditBtn">编辑</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 心愿单弹窗 ===== -->
+<div id="wishModal" class="modal" onclick="handleWishBg(event)">
+    <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-title" id="wishModalTitle">添加心愿</div>
+        <form id="wishForm">
+            <div class="form-group">
+                <label class="form-label">物品名称</label>
+                <input type="text" id="wishName" required class="form-input" placeholder="想买的东西">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">预计价格（元）</label>
+                    <input type="number" step="0.01" id="wishPrice" class="form-input" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">分类</label>
+                    <select id="wishCategory" class="form-input">
+                        <option value="数码">数码</option>
+                        <option value="交通">交通</option>
+                        <option value="家居">家居</option>
+                        <option value="服饰">服饰</option>
+                        <option value="运动">运动</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+            </div>
+            <div class="btn-row">
+                <button type="button" class="btn btn-cancel" onclick="closeWishModal()">取消</button>
+                <button type="submit" class="btn btn-primary">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===== 搜索覆盖层 ===== -->
+<div id="searchOverlay" class="search-overlay">
+    <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="search-input" id="searchInput" placeholder="搜索物品名称..." oninput="doSearch()">
+        <span class="search-cancel" onclick="closeSearch()">取消</span>
+    </div>
+    <div class="search-results" id="searchResults"></div>
+</div>
+
+<!-- ===== 主题设置弹窗 ===== -->
+<div id="themeModal" class="modal" onclick="handleThemeBg(event)">
+    <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-title">主题设置</div>
+        <div style="padding: 8px 0;">
+            <div class="theme-option" onclick="setTheme('beige')">
+                <div class="theme-preview beige-preview"></div>
+                <div class="theme-info">
+                    <div class="theme-name">米色</div>
+                    <div class="theme-desc">温暖舒适的经典风格</div>
+                </div>
+                <div id="beigeCheck" class="theme-check"></div>
+            </div>
+            <div class="theme-option" onclick="setTheme('minimal')">
+                <div class="theme-preview minimal-preview"></div>
+                <div class="theme-info">
+                    <div class="theme-name">极简</div>
+                    <div class="theme-desc">简洁清爽的现代风格</div>
+                </div>
+                <div id="minimalCheck" class="theme-check"></div>
+            </div>
+        </div>
+        <div class="btn-row" style="margin-top: 12px;">
+            <button class="btn btn-primary" onclick="closeThemeModal()">确定</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+
+<script>
+// ===== 数据 =====
+let items = JSON.parse(localStorage.getItem('guiwuItems')) || [];
+let wishes = JSON.parse(localStorage.getItem('guiwuWishes')) || [];
+let editingIndex = -1;
+let editingWishIndex = -1;
+let currentPage = 'home';
+let currentTheme = localStorage.getItem('guiwuTheme') || 'beige';
+
+// 分类图标映射
+const categoryIcons = {
+    '数码': '💻', '交通': '🚗', '家居': '🛋️',
+    '服饰': '👕', '运动': '🏃', '其他': '📦'
+};
+
+function getCategoryIcon(cat) {
+    return categoryIcons[cat] || '📦';
+}
+
+function formatPrice(p) {
+    if (p >= 10000) return '¥' + (p / 10000).toFixed(p % 10000 === 0 ? 0 : 1) + '万';
+    return '¥' + p.toFixed(2);
+}
+
+function calcDays(buyDate) {
+    return Math.max(1, Math.ceil((new Date() - new Date(buyDate)) / (1000 * 60 * 60 * 24)));
+}
+
+// ===== 页面切换 =====
+function switchPage(page) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    document.getElementById('nav-' + page).classList.add('active');
+    currentPage = page;
+    if (page === 'stats') renderStats();
+    if (page === 'wish') renderWishes();
+}
+
+// ===== 渲染首页列表 =====
+function applyFilters() {
+    const warranty = document.getElementById('filterWarranty').value;
+    const category = document.getElementById('filterCategory').value;
+    const sort = document.getElementById('sortBy').value;
+
+    let filtered = items.filter((item, i) => {
+        item._origIndex = i;
+        if (warranty && item.warrantyStatus !== warranty) return false;
+        if (category && item.category !== category) return false;
+        return true;
+    });
+
+    filtered.sort((a, b) => {
+        const dA = calcDays(a.buyDate), dB = calcDays(b.buyDate);
+        if (sort === 'days_desc') return dB - dA;
+        if (sort === 'days_asc') return dA - dB;
+        if (sort === 'price_desc') return b.price - a.price;
+        if (sort === 'price_asc') return a.price - b.price;
+        if (sort === 'daily_desc') return (b.price / dB) - (a.price / dA);
+        return 0;
+    });
+
+    renderItemCards(filtered, document.getElementById('itemList'));
+    updateSummary(filtered);
+}
+
+function renderItemCards(list, container) {
+    if (list.length === 0) {
+        container.innerHTML = '<div class="empty-state"><div class="empty-icon">📦</div><div class="empty-text">还没有物品，点击"添加"开始记录</div></div>';
+        return;
+    }
+    container.innerHTML = list.map(item => {
+        const idx = item._origIndex !== undefined ? item._origIndex : items.indexOf(item);
+        const days = calcDays(item.buyDate);
+        const daily = (item.price / days).toFixed(2);
+        const icon = getCategoryIcon(item.category || '其他');
+        const warrantyBadge = item.warrantyStatus && item.warrantyStatus !== 'none'
+            ? `<span class="badge ${item.warrantyStatus === '在保中' ? 'badge-green' : 'badge-red'}">${item.warrantyStatus}</span>` : '';
+        return `<div class="item-card" onclick="openDetail(${idx})">
+            <div class="item-icon">${icon}</div>
+            <div class="item-info">
+                <div class="item-name">${escHtml(item.name)}${warrantyBadge}</div>
+                <div class="item-meta">${formatPrice(item.price)} · ¥${daily}/天</div>
+            </div>
+            <div class="item-days">
+                <div class="item-days-num">${days}</div>
+                <div class="item-days-label">天</div>
+            </div>
+            <span class="item-more-btn" onclick="event.stopPropagation();openDetail(${idx})">⋮</span>
+        </div>`;
+    }).join('');
+}
+
+function updateSummary(list) {
+    const src = list || items;
+    const total = src.reduce((s, i) => s + i.price, 0);
+    const totalDailyAll = src.reduce((s, i) => s + i.price / calcDays(i.buyDate), 0);
+    document.getElementById('itemCount').textContent = src.length;
+    document.getElementById('itemTotal').textContent = items.length;
+    // 极简主题计数同步
+    const itemCountM = document.getElementById('itemCountM');
+    const itemTotalM = document.getElementById('itemTotalM');
+    if (itemCountM) itemCountM.textContent = src.length;
+    if (itemTotalM) itemTotalM.textContent = items.length;
+    document.getElementById('totalAssets').textContent = total >= 10000
+        ? (total / 10000).toFixed(1) + '万'
+        : total.toFixed(0);
+    document.getElementById('dailyCost').textContent = totalDailyAll.toFixed(2);
+}
+
+// ===== 添加/编辑弹窗 =====
+function openAddModal() {
+    editingIndex = -1;
+    document.getElementById('modalTitle').textContent = '添加物品';
+    document.getElementById('itemForm').reset();
+    document.getElementById('buyDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() {
+    document.getElementById('modal').classList.remove('active');
+}
+
+function handleModalBg(e) {
+    if (e.target === document.getElementById('modal')) closeModal();
+}
+
+document.getElementById('itemForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const item = {
+        name: document.getElementById('itemName').value.trim(),
+        price: parseFloat(document.getElementById('itemPrice').value),
+        category: document.getElementById('itemCategory').value,
+        buyDate: document.getElementById('buyDate').value,
+        warrantyStatus: document.getElementById('warrantyStatus').value,
+        note: document.getElementById('itemNote').value.trim()
+    };
+    if (editingIndex >= 0) {
+        items[editingIndex] = item;
+        showToast('已更新');
+    } else {
+        items.push(item);
+        showToast('已添加');
+    }
+    saveData();
+    applyFilters();
+    closeModal();
+});
+
+// ===== 详情弹窗 =====
+function openDetail(index) {
+    const item = items[index];
+    const days = calcDays(item.buyDate);
+    const daily = (item.price / days).toFixed(2);
+    document.getElementById('detailIcon').textContent = getCategoryIcon(item.category || '其他');
+    document.getElementById('detailName').textContent = item.name;
+    document.getElementById('detailCat').textContent = (item.category || '其他') + (item.warrantyStatus && item.warrantyStatus !== 'none' ? ' · ' + item.warrantyStatus : '');
+    document.getElementById('detailStats').innerHTML = `
+        <div class="detail-stat"><div class="detail-stat-label">购买价格</div><div class="detail-stat-value">${formatPrice(item.price)}</div></div>
+        <div class="detail-stat"><div class="detail-stat-label">使用天数</div><div class="detail-stat-value">${days} 天</div></div>
+        <div class="detail-stat"><div class="detail-stat-label">日均成本</div><div class="detail-stat-value">¥${daily}/天</div></div>
+        <div class="detail-stat"><div class="detail-stat-label">购买日期</div><div class="detail-stat-value">${item.buyDate}</div></div>
+    `;
+    document.getElementById('detailNote').textContent = item.note ? '备注：' + item.note : '';
+    document.getElementById('detailEditBtn').onclick = () => { closeDetailModal(); editItem(index); };
+    document.getElementById('detailDeleteBtn').onclick = () => deleteItem(index);
+    document.getElementById('detailModal').classList.add('active');
+}
+
+function closeDetailModal() {
+    document.getElementById('detailModal').classList.remove('active');
+}
+
+function handleDetailBg(e) {
+    if (e.target === document.getElementById('detailModal')) closeDetailModal();
+}
+
+function editItem(index) {
+    editingIndex = index;
+    const item = items[index];
+    document.getElementById('modalTitle').textContent = '编辑物品';
+    document.getElementById('itemName').value = item.name;
+    document.getElementById('itemPrice').value = item.price;
+    document.getElementById('itemCategory').value = item.category || '其他';
+    document.getElementById('buyDate').value = item.buyDate;
+    document.getElementById('warrantyStatus').value = item.warrantyStatus || 'none';
+    document.getElementById('itemNote').value = item.note || '';
+    document.getElementById('modal').classList.add('active');
+}
+
+function deleteItem(index) {
+    if (!confirm('确定删除"' + items[index].name + '"？')) return;
+    items.splice(index, 1);
+    saveData();
+    applyFilters();
+    closeDetailModal();
+    showToast('已删除');
+}
+
+// ===== 统计页 =====
+function renderStats() {
+    const total = items.reduce((s, i) => s + i.price, 0);
+    const totalDaily = items.reduce((s, i) => s + i.price / calcDays(i.buyDate), 0);
+    const avgDays = items.length ? Math.round(items.reduce((s, i) => s + calcDays(i.buyDate), 0) / items.length) : 0;
+    const mostExpensive = items.length ? items.reduce((a, b) => a.price > b.price ? a : b) : null;
+    const cheapestDaily = items.length ? items.reduce((a, b) => (a.price / calcDays(a.buyDate)) < (b.price / calcDays(b.buyDate)) ? a : b) : null;
+
+    document.getElementById('statsContent').innerHTML = `
+        <div class="stats-row"><span class="stats-row-label">物品总数</span><span class="stats-row-value">${items.length} 件</span></div>
+        <div class="stats-row"><span class="stats-row-label">总资产价值</span><span class="stats-row-value">${formatPrice(total)}</span></div>
+        <div class="stats-row"><span class="stats-row-label">总日均成本</span><span class="stats-row-value">¥${totalDaily.toFixed(2)}/天</span></div>
+        <div class="stats-row"><span class="stats-row-label">平均使用天数</span><span class="stats-row-value">${avgDays} 天</span></div>
+        ${mostExpensive ? `<div class="stats-row"><span class="stats-row-label">最贵物品</span><span class="stats-row-value">${escHtml(mostExpensive.name)}</span></div>` : ''}
+        ${cheapestDaily ? `<div class="stats-row"><span class="stats-row-label">最划算（日均最低）</span><span class="stats-row-value">${escHtml(cheapestDaily.name)}</span></div>` : ''}
+    `;
+
+    // 分类统计
+    const catMap = {};
+    items.forEach(i => {
+        const c = i.category || '其他';
+        if (!catMap[c]) catMap[c] = { count: 0, total: 0 };
+        catMap[c].count++;
+        catMap[c].total += i.price;
+    });
+    const catRows = Object.entries(catMap).sort((a, b) => b[1].total - a[1].total)
+        .map(([cat, d]) => `<div class="stats-row">
+            <span class="stats-row-label">${getCategoryIcon(cat)} ${cat}</span>
+            <span class="stats-row-value">${d.count}件 · ${formatPrice(d.total)}</span>
+        </div>`).join('');
+    document.getElementById('statsCategoryContent').innerHTML = catRows || '<div style="color:#999;font-size:14px;padding:10px 0;">暂无数据</div>';
+}
+
+// ===== 心愿单 =====
+function renderWishes() {
+    const list = document.getElementById('wishList');
+    if (wishes.length === 0) {
+        list.innerHTML = '<div class="empty-state"><div class="empty-icon">❤️</div><div class="empty-text">还没有心愿，点击"添加"记录想买的东西</div></div>';
+        return;
+    }
+    list.innerHTML = wishes.map((w, i) => `
+        <div class="wish-card">
+            <span class="wish-icon">${getCategoryIcon(w.category || '其他')}</span>
+            <div class="wish-info">
+                <div class="wish-name">${escHtml(w.name)}</div>
+                <div class="wish-price">${w.price ? formatPrice(w.price) : '价格待定'} · ${w.category || '其他'}</div>
+            </div>
+            <button class="wish-del" onclick="deleteWish(${i})">🗑️</button>
+        </div>
+    `).join('');
+}
+
+function openWishModal() {
+    editingWishIndex = -1;
+    document.getElementById('wishModalTitle').textContent = '添加心愿';
+    document.getElementById('wishForm').reset();
+    document.getElementById('wishModal').classList.add('active');
+}
+
+function closeWishModal() {
+    document.getElementById('wishModal').classList.remove('active');
+}
+
+function handleWishBg(e) {
+    if (e.target === document.getElementById('wishModal')) closeWishModal();
+}
+
+document.getElementById('wishForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const wish = {
+        name: document.getElementById('wishName').value.trim(),
+        price: parseFloat(document.getElementById('wishPrice').value) || 0,
+        category: document.getElementById('wishCategory').value
+    };
+    wishes.push(wish);
+    saveWishes();
+    renderWishes();
+    closeWishModal();
+    showToast('已添加到心愿单');
+});
+
+function deleteWish(index) {
+    wishes.splice(index, 1);
+    saveWishes();
+    renderWishes();
+    showToast('已删除');
+}
+
+// ===== 搜索 =====
+function openSearch() {
+    document.getElementById('searchOverlay').classList.add('active');
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchResults').innerHTML = '';
+    setTimeout(() => document.getElementById('searchInput').focus(), 100);
+}
+
+function closeSearch() {
+    document.getElementById('searchOverlay').classList.remove('active');
+}
+
+function doSearch() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    if (!q) { document.getElementById('searchResults').innerHTML = ''; return; }
+    const results = items.map((item, i) => { item._origIndex = i; return item; })
+        .filter(item => item.name.toLowerCase().includes(q) || (item.note || '').toLowerCase().includes(q));
+    renderItemCards(results, document.getElementById('searchResults'));
+}
+
+// ===== 备份/恢复 =====
+function exportData() {
+    const data = { items, wishes, exportTime: new Date().toISOString(), version: 2 };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '归物本备份_' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('备份已导出');
+}
+
+function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        try {
+            const data = JSON.parse(e.target.result);
+            // 兼容旧格式（纯数组）
+            if (Array.isArray(data)) {
+                if (!confirm('导入将覆盖当前数据，确定继续？')) return;
+                items = data;
+                saveData();
+            } else if (data.items) {
+                if (!confirm('导入将覆盖当前数据，确定继续？')) return;
+                items = data.items || [];
+                wishes = data.wishes || [];
+                saveData();
+                saveWishes();
+            } else {
+                showToast('文件格式不正确');
+                return;
+            }
+            applyFilters();
+            showToast('导入成功，共 ' + items.length + ' 件物品');
+        } catch {
+            showToast('文件解析失败，请检查格式');
+        }
+        event.target.value = '';
+    };
+    reader.readAsText(file);
+}
+
+function clearAllData() {
+    if (!confirm('确定清空所有数据？此操作不可恢复！')) return;
+    if (!confirm('再次确认：清空所有物品和心愿单？')) return;
+    items = [];
+    wishes = [];
+    saveData();
+    saveWishes();
+    applyFilters();
+    showToast('已清空所有数据');
+}
+
+// ===== 主题设置 =====
+function openThemeModal() {
+    document.getElementById('beigeCheck').classList.toggle('active', currentTheme === 'beige');
+    document.getElementById('minimalCheck').classList.toggle('active', currentTheme === 'minimal');
+    document.getElementById('themeModal').classList.add('active');
+}
+
+function closeThemeModal() {
+    document.getElementById('themeModal').classList.remove('active');
+}
+
+function handleThemeBg(e) {
+    if (e.target === document.getElementById('themeModal')) closeThemeModal();
+}
+
+function setTheme(theme) {
+    currentTheme = theme;
+    document.getElementById('beigeCheck').classList.toggle('active', theme === 'beige');
+    document.getElementById('minimalCheck').classList.toggle('active', theme === 'minimal');
+    applyTheme();
+}
+
+function applyTheme() {
+    document.body.classList.remove('beige-theme', 'minimal-theme');
+    document.body.classList.add(currentTheme + '-theme');
+    localStorage.setItem('guiwuTheme', currentTheme);
+
+    const isMinimal = currentTheme === 'minimal';
+
+    // 顶部栏切换
+    const minimalTopBar = document.getElementById('minimalTopBar');
+    if (minimalTopBar) minimalTopBar.style.display = isMinimal ? 'flex' : 'none';
+
+    // 极简主题中间加号按钮
+    const navCenterAdd = document.getElementById('nav-center-add');
+    if (navCenterAdd) navCenterAdd.style.display = isMinimal ? 'flex' : 'none';
+
+    // 极简主题下资产卡片顶部行（在役/退役）
+    const minimalAssetTop = document.querySelector('.minimal-asset-top');
+    if (minimalAssetTop) minimalAssetTop.style.display = isMinimal ? 'flex' : 'none';
+
+    // 极简主题下日均标签调整
+    const statBlocks = document.querySelectorAll('.stat-block');
+    if (statBlocks.length >= 2) {
+        statBlocks[1].querySelector('.stat-label').textContent = isMinimal ? '日均消费' : '总日均';
+    }
+}
+
+// ===== 工具函数 =====
+function saveData() { localStorage.setItem('guiwuItems', JSON.stringify(items)); }
+function saveWishes() { localStorage.setItem('guiwuWishes', JSON.stringify(wishes)); }
+
+function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let toastTimer;
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ===== 初始化 =====
+document.addEventListener('DOMContentLoaded', () => {
+    // 兼容旧数据：补充 category 字段
+    items = items.map(item => {
+        if (!item.category) item.category = '其他';
+        return item;
+    });
+    applyTheme();
+    applyFilters();
+});
+</script>
+</body>
+</html>
